@@ -1,7 +1,7 @@
 import { AnimatePresence, m, useReducedMotion } from 'motion/react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { cn } from '#/shared/lib/cn'
-import { checkout, planPrice, sponsorFormSchema, track } from './data'
+import { LOGO_TYPES, checkout, planPrice, sponsorFormSchema, track, uploadLogo } from './data'
 import type { Plan, SponsorFormField, SponsorFormValues } from './data'
 
 // The sponsor form, as a sheet over the page: a bottom sheet on phones, a centred panel elsewhere. It enters and leaves
@@ -11,11 +11,10 @@ const SPRING = { type: 'spring', bounce: 0, duration: 0.4 } as const
 
 const BLANK: SponsorFormValues = { name: '', email: '', website: '', logoUrl: '', message: '', company: '' }
 
-const FIELDS: { name: Exclude<SponsorFormField, 'company'>; label: string; type?: string; placeholder?: string; optional?: boolean; autoComplete?: string }[] = [
+const FIELDS: { name: Exclude<SponsorFormField, 'company' | 'logoUrl' | 'message'>; label: string; type?: string; placeholder?: string; optional?: boolean; autoComplete?: string }[] = [
   { name: 'name', label: 'Name or company', placeholder: 'Acme Inc.', autoComplete: 'organization' },
   { name: 'email', label: 'Email', type: 'email', placeholder: 'you@acme.dev', autoComplete: 'email' },
   { name: 'website', label: 'Website', type: 'url', placeholder: 'https://acme.dev', optional: true, autoComplete: 'url' },
-  { name: 'logoUrl', label: 'Logo URL', type: 'url', placeholder: 'https://acme.dev/logo.svg', optional: true },
 ]
 
 export function SponsorSheet({ plan, onClose }: { plan: Plan | null; onClose: () => void }) {
@@ -81,6 +80,7 @@ function SponsorForm({ plan, onClose }: { plan: Plan; onClose: () => void }) {
   const [values, setValues] = useState(BLANK)
   const [errors, setErrors] = useState<Partial<Record<SponsorFormField, string>>>({})
   const [touched, setTouched] = useState<Partial<Record<SponsorFormField, boolean>>>({})
+  const [uploading, setUploading] = useState(false)
   const [status, setStatus] = useState<{ state: 'idle' | 'sending' } | { state: 'error'; message: string }>({ state: 'idle' })
   const first = useRef<HTMLInputElement>(null)
   useEffect(() => first.current?.focus({ preventScroll: true }), [])
@@ -118,7 +118,6 @@ function SponsorForm({ plan, onClose }: { plan: Plan; onClose: () => void }) {
   }
 
   const summary = plan.billing === 'one_time' ? `One-time · ${planPrice(plan)}` : `${plan.tier.name} · ${planPrice(plan)}`
-  const logo = values.logoUrl.trim()
 
   return (
     <form onSubmit={submit} noValidate className="flex flex-col">
@@ -146,8 +145,7 @@ function SponsorForm({ plan, onClose }: { plan: Plan; onClose: () => void }) {
       <div className="flex flex-col gap-4 px-6 pt-5">
         {FIELDS.map((f, i) => (
           <Field key={f.name} id={`${id}-${f.name}`} label={f.label} optional={f.optional} error={touched[f.name] ? errors[f.name] : undefined}>
-            <div className="relative">
-              <input
+            <input
                 ref={i === 0 ? first : undefined}
                 id={`${id}-${f.name}`}
                 name={f.name}
@@ -160,14 +158,18 @@ function SponsorForm({ plan, onClose }: { plan: Plan; onClose: () => void }) {
                 onBlur={() => blur(f.name)}
                 aria-invalid={Boolean(touched[f.name] && errors[f.name])}
                 aria-describedby={touched[f.name] && errors[f.name] ? `${id}-${f.name}-error` : undefined}
-                className={cn(inputClass, f.name === 'logoUrl' && logo && 'pr-12')}
+                className={inputClass}
               />
-              {f.name === 'logoUrl' && logo.startsWith('https://') && (
-                <img src={logo} alt="" className="absolute top-1/2 right-2 size-7 -translate-y-1/2 rounded-md bg-raised object-contain p-0.5" onError={(e) => (e.currentTarget.style.display = 'none')} onLoad={(e) => (e.currentTarget.style.display = '')} />
-              )}
-            </div>
           </Field>
         ))}
+        <LogoField
+          id={`${id}-logoUrl`}
+          value={values.logoUrl}
+          error={touched.logoUrl ? errors.logoUrl : undefined}
+          onChange={(v) => change('logoUrl', v)}
+          onBlur={() => blur('logoUrl')}
+          onUploading={setUploading}
+        />
         <Field id={`${id}-message`} label="Message" optional error={touched.message ? errors.message : undefined} hint={`${values.message.length}/500`}>
           <textarea
             id={`${id}-message`}
@@ -191,11 +193,11 @@ function SponsorForm({ plan, onClose }: { plan: Plan; onClose: () => void }) {
         )}
         <button
           type="submit"
-          disabled={status.state === 'sending'}
+          disabled={status.state === 'sending' || uploading}
           className="press flex h-11 items-center justify-center gap-2 rounded-xl bg-fg text-sm font-medium text-bg transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-fg/40 focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:outline-none disabled:opacity-60"
         >
           {status.state === 'sending' && <span aria-hidden="true" className="size-3.5 animate-spin rounded-full border-2 border-current border-r-transparent" />}
-          {status.state === 'sending' ? 'Opening checkout…' : 'Continue to payment'}
+          {status.state === 'sending' ? 'Opening checkout…' : uploading ? 'Uploading logo…' : 'Continue to payment'}
         </button>
         <p className="text-center font-mono text-[11px] leading-relaxed text-faint">
           {plan.billing === 'monthly' ? 'Billed monthly until you cancel. ' : plan.billing === 'one_month' ? 'Charged once; your logo stays up for 30 days. ' : 'Charged once. '}
@@ -209,16 +211,16 @@ function SponsorForm({ plan, onClose }: { plan: Plan; onClose: () => void }) {
 const inputClass =
   'h-11 w-full rounded-xl border border-line bg-bg px-3.5 text-[15px] text-fg transition-[border-color,box-shadow] duration-150 placeholder:text-faint hover:border-line-strong focus:border-fg/40 focus:ring-4 focus:ring-fg/5 focus:outline-none aria-invalid:border-glitch-a/70'
 
-function Field({ id, label, optional, error, hint, children }: { id: string; label: string; optional?: boolean; error?: string; hint?: string; children: React.ReactNode }) {
+function Field({ id, label, optional, error, hint, action, children }: { id: string; label: string; optional?: boolean; error?: string; hint?: string; action?: React.ReactNode; children: React.ReactNode }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="flex items-baseline justify-between text-[13px] font-medium">
-        <span>
+      <div className="flex items-center justify-between gap-3">
+        <label htmlFor={id} className="text-[13px] font-medium">
           {label}
           {optional && <span className="ml-1.5 font-mono text-[11px] font-normal text-faint">optional</span>}
-        </span>
-        {hint && <span className="font-mono text-[11px] text-faint tabular-nums">{hint}</span>}
-      </label>
+        </label>
+        {action ?? (hint && <span className="font-mono text-[11px] text-faint tabular-nums">{hint}</span>)}
+      </div>
       {children}
       <AnimatePresence initial={false}>
         {error && (
@@ -235,5 +237,136 @@ function Field({ id, label, optional, error, hint, children }: { id: string; lab
         )}
       </AnimatePresence>
     </div>
+  )
+}
+
+/**
+ * The logo, either uploaded here or linked. An upload starts as soon as a file is picked or dropped, and the URL the
+ * API answers with becomes the form's logoUrl, so the checkout sends a link either way.
+ */
+function LogoField({ id, value, error, onChange, onBlur, onUploading }: { id: string; value: string; error?: string; onChange: (v: string) => void; onBlur: () => void; onUploading: (busy: boolean) => void }) {
+  const [mode, setMode] = useState<'upload' | 'link'>('upload')
+  const [file, setFile] = useState<{ name: string; preview: string } | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState<string>()
+  const [over, setOver] = useState(false)
+  const input = useRef<HTMLInputElement>(null)
+  useEffect(() => () => void (file && URL.revokeObjectURL(file.preview)), [file])
+
+  const switchTo = (next: 'upload' | 'link') => {
+    if (next === mode) return
+    setMode(next)
+    setFile(null)
+    setFailed(undefined)
+    onChange('')
+  }
+
+  const pick = async (f: File | undefined) => {
+    if (!f || busy) return
+    setFailed(undefined)
+    setBusy(true)
+    onUploading(true)
+    const res = await uploadLogo(f)
+    setBusy(false)
+    onUploading(false)
+    if (!res.ok) return setFailed(res.error)
+    setFile({ name: f.name, preview: URL.createObjectURL(f) })
+    onChange(res.url)
+  }
+  const clear = () => {
+    setFile(null)
+    onChange('')
+    if (input.current) input.current.value = ''
+  }
+
+  const link = value.trim()
+  const shownError = mode === 'upload' ? failed : error
+  const toggle = (
+    <div role="group" aria-label="How to add your logo" className="flex rounded-lg bg-raised p-0.5 font-mono text-[11px]">
+      {(['upload', 'link'] as const).map((m) => (
+        <button
+          key={m}
+          type="button"
+          aria-pressed={mode === m}
+          onClick={() => switchTo(m)}
+          className={cn('press rounded-md px-2.5 py-1 capitalize transition-colors focus-visible:ring-1 focus-visible:ring-fg/40 focus-visible:outline-none', mode === m ? 'bg-surface text-fg shadow-sm' : 'text-faint hover:text-muted')}
+        >
+          {m}
+        </button>
+      ))}
+    </div>
+  )
+
+  return (
+    <Field id={id} label="Logo" optional error={shownError} action={toggle}>
+      {mode === 'link' ? (
+        <div className="relative">
+          <input
+            id={id}
+            name="logoUrl"
+            type="url"
+            inputMode="url"
+            autoComplete="off"
+            placeholder="https://acme.dev/logo.svg"
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+            onBlur={onBlur}
+            aria-invalid={Boolean(error)}
+            aria-describedby={error ? `${id}-error` : undefined}
+            className={cn(inputClass, link && 'pr-12')}
+          />
+          {link.startsWith('https://') && (
+            <img src={link} alt="" className="absolute top-1/2 right-2 size-7 -translate-y-1/2 rounded-md bg-raised object-contain p-0.5" onError={(e) => (e.currentTarget.style.display = 'none')} onLoad={(e) => (e.currentTarget.style.display = '')} />
+          )}
+        </div>
+      ) : file && value ? (
+        <div className="flex h-14 items-center gap-3 rounded-xl border border-line bg-bg px-2.5">
+          <img src={file.preview} alt="" className="size-9 rounded-lg bg-raised object-contain p-0.5" />
+          <span className="min-w-0 flex-1 truncate text-[14px]">{file.name}</span>
+          <button type="button" onClick={() => input.current?.click()} className="press rounded-md px-2 py-1 font-mono text-[11px] text-muted hover:bg-raised hover:text-fg">
+            Replace
+          </button>
+          <button type="button" onClick={clear} className="press rounded-md px-2 py-1 font-mono text-[11px] text-muted hover:bg-raised hover:text-fg">
+            Remove
+          </button>
+        </div>
+      ) : (
+        <button
+          id={id}
+          type="button"
+          onClick={() => input.current?.click()}
+          onDragOver={(e) => {
+            e.preventDefault()
+            setOver(true)
+          }}
+          onDragLeave={() => setOver(false)}
+          onDrop={(e) => {
+            e.preventDefault()
+            setOver(false)
+            void pick(e.dataTransfer.files[0])
+          }}
+          disabled={busy}
+          aria-invalid={Boolean(failed)}
+          aria-describedby={failed ? `${id}-error` : undefined}
+          className={cn(
+            'flex h-14 w-full items-center justify-center gap-2 rounded-xl border border-dashed border-line-strong bg-bg px-3.5 text-[14px] text-muted transition-colors hover:border-fg/40 hover:text-fg focus-visible:border-fg/40 focus-visible:ring-4 focus-visible:ring-fg/5 focus-visible:outline-none disabled:opacity-70 aria-invalid:border-glitch-a/70',
+            over && 'border-fg/50 bg-raised text-fg',
+          )}
+        >
+          {busy ? (
+            <>
+              <span aria-hidden="true" className="size-3.5 animate-spin rounded-full border-2 border-current border-r-transparent" />
+              Uploading…
+            </>
+          ) : (
+            <span>
+              Choose an image <span className="text-faint">or drop it here</span>
+              <span className="ml-2 font-mono text-[11px] text-faint">≤ 1 MB</span>
+            </span>
+          )}
+        </button>
+      )}
+      <input ref={input} type="file" accept={LOGO_TYPES.join(',')} tabIndex={-1} aria-hidden="true" className="hidden" onChange={(e) => void pick(e.target.files?.[0])} />
+    </Field>
   )
 }
