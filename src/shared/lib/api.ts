@@ -1,6 +1,6 @@
 // The backend holds site content only (SEO, banners), so every read degrades to a
 // fallback: the site renders from the registry alone when the API is down or not configured.
-const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8790'
+export const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8790'
 
 export async function getJson<T>(path: string, fallback: T): Promise<T> {
   try {

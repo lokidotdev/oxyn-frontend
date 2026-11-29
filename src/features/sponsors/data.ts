@@ -1,6 +1,6 @@
 import { queryOptions } from '@tanstack/react-query'
 import { z } from 'zod'
-import { getJson, postJson } from '#/shared/lib/api'
+import { API_URL, getJson, postJson } from '#/shared/lib/api'
 
 export interface PublicSponsor {
   id: number
@@ -105,11 +105,19 @@ const optionalHttps = z
   .refine((v) => v === '' || /^https:\/\/[^\s/$.?#].[^\s]*$/i.test(v), 'Use a full https:// link')
   .transform((v) => v || undefined)
 
+/** Like optionalHttps, but also takes a logo this API stored, which local dev serves over plain http. */
+const optionalLogo = z
+  .string()
+  .trim()
+  .max(300)
+  .refine((v) => v === '' || /^https:\/\/[^\s/$.?#].[^\s]*$/i.test(v) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/\S*$/.test(v), 'Use a full https:// link')
+  .transform((v) => v || undefined)
+
 export const sponsorFormSchema = z.object({
   name: z.string().trim().min(1, 'Who should we thank?').max(80, 'Keep it under 80 characters'),
   email: z.email('Enter an email we can reach you at').max(254),
   website: optionalHttps,
-  logoUrl: optionalHttps,
+  logoUrl: optionalLogo,
   message: z
     .string()
     .trim()
@@ -143,6 +151,29 @@ export function checkout(plan: Plan, form: z.output<typeof sponsorFormSchema>) {
       ? { ...form, billing: 'one_time', amount: plan.amount }
       : { ...form, billing: plan.billing, tierId: plan.tier.id }
   return postJson<{ id: number; url: string }>('/sponsors/checkout', body)
+}
+
+/** What the logo upload takes; the API checks the same. */
+export const LOGO_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/avif', 'image/gif', 'image/svg+xml']
+export const LOGO_MAX_BYTES = 1024 * 1024
+
+/** Uploads a logo file and answers with the URL to send as logoUrl. */
+export async function uploadLogo(file: File): Promise<{ ok: true; url: string } | { ok: false; error: string }> {
+  if (!LOGO_TYPES.includes(file.type)) return { ok: false, error: 'Use a PNG, JPG, WebP, AVIF, GIF or SVG image.' }
+  if (file.size > LOGO_MAX_BYTES) return { ok: false, error: 'Keep the logo under 1 MB.' }
+  try {
+    const res = await fetch(new URL('/api/v1/sponsors/logo', API_URL), {
+      method: 'POST',
+      headers: { 'content-type': file.type },
+      body: file,
+      signal: AbortSignal.timeout(30000),
+    })
+    const json = (await res.json().catch(() => null)) as { url?: string; error?: string } | null
+    if (res.ok && json?.url) return { ok: true, url: json.url }
+    return { ok: false, error: json?.error ?? `Upload failed (${res.status}).` }
+  } catch {
+    return { ok: false, error: "Couldn't upload the logo. Check your connection and try again." }
+  }
 }
 
 /** $1,500 or $12.50 */
