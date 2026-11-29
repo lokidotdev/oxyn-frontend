@@ -195,11 +195,17 @@ export const EFFECTS = {
 export type EffectName = keyof typeof EFFECTS
 export const EFFECT_NAMES = Object.keys(EFFECTS) as EffectName[]
 
-/** The mask for one effect at linear time t (0..1), as an SVG data URL in CSS px of the viewport. */
-export function revealMask(name: EffectName, r: Reveal, t: number) {
+/** The curve an effect's reveal runs on, mapping linear time to the progress `revealMask` takes. */
+export function revealEase(name: EffectName) {
+  const effect: Effect = EFFECTS[name]
+  return effect.ease
+}
+
+/** The mask for one effect at progress p (0..1, already eased), as an SVG data URL in CSS px of the viewport. */
+export function revealMask(name: EffectName, r: Reveal, p: number) {
   const effect: Effect = EFFECTS[name]
   const s = new Shapes()
-  effect.paint(s, r, effect.ease(t))
+  effect.paint(s, r, p)
   const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${r.w}' height='${r.h}'><path d='${s.d}'/></svg>`
   return `data:image/svg+xml,${encodeURIComponent(svg)}`
 }
