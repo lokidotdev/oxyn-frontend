@@ -348,9 +348,10 @@ html body[data-scroll-locked] {
   animation: none;
   mix-blend-mode: normal;
 }
-/* The dot dissolve's per-frame mask, set on :root as --theme-mask and inherited by the pseudo. */
+/* The reveal's per-frame mask (and the glitch effect's shake), set on :root and inherited by the pseudo. */
 ::view-transition-new(root) {
   mask-image: var(--theme-mask, none);
+  translate: var(--theme-shift, 0);
   mask-size: 100% 100%;
   mask-repeat: no-repeat;
 }
