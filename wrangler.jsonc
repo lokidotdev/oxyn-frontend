@@ -9,5 +9,7 @@
   // Registry files run the Worker first so CLI installs can be counted (see src/server.ts).
   // Set the INSTALLS_TOKEN secret here and on the backend: `wrangler secret put INSTALLS_TOKEN`.
   "assets": { "binding": "ASSETS", "run_worker_first": ["/r/*", "/_e/*"] },
+  // Umami server the /_e/* proxy forwards to. Remove it to turn analytics proxying off.
+  "vars": { "UMAMI_ORIGIN": "https://umami.lok1.dev" },
   "observability": { "enabled": true }
 }
