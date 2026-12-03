@@ -41,11 +41,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: 'alternate', type: 'text/markdown', title: 'llms.txt', href: '/llms.txt' },
       { rel: 'sitemap', type: 'application/xml', href: '/sitemap.xml' },
     ],
-    // Umami analytics, production builds only, and only when both env values are set.
-    // Loaded through the Worker's first-party proxy (src/server.ts) so tracker blockers don't drop it.
+    // Umami analytics, production builds only, and only when the website id is set.
+    // Loaded through the Worker's first-party proxy (src/shared/lib/analytics-proxy.ts) so ad blockers don't drop it.
     scripts:
-      import.meta.env.PROD && import.meta.env.VITE_UMAMI_URL && import.meta.env.VITE_UMAMI_WEBSITE_ID
-        ? [{ defer: true, src: '/_o/v.js', 'data-website-id': import.meta.env.VITE_UMAMI_WEBSITE_ID }]
+      import.meta.env.PROD && import.meta.env.VITE_UMAMI_WEBSITE_ID
+        ? [{ defer: true, src: '/_e/p.js', 'data-website-id': import.meta.env.VITE_UMAMI_WEBSITE_ID }]
         : [],
   }),
   shellComponent: RootDocument,
