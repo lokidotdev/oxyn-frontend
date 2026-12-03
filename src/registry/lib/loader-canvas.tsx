@@ -157,7 +157,8 @@ export function LoaderCanvas<S extends { size: number; paused: boolean }, K exte
         wrapper.style.width = wrapper.style.height = `${size}px`;
         canvas.style.width = canvas.style.height = `${size}px`;
         const px = Math.round(size * dpr);
-        if (canvas.width !== px) canvas.width = canvas.height = px;
+        // Both sides: a fresh canvas is 300×150, so its width alone can already match (size 150 at 2x).
+        if (canvas.width !== px || canvas.height !== px) canvas.width = canvas.height = px;
       }
       ctx.setTransform(canvas.width / size, 0, 0, canvas.width / size, 0, 0);
       ctx.clearRect(0, 0, size, size);
