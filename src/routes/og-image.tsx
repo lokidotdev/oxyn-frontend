@@ -2,7 +2,7 @@ import { createFileRoute } from '@tanstack/react-router'
 
 /**
  * The 1200×630 social card; it is not linked from the site. The live card is `?ghost=false` (the mark without its
- * unlit dots), screenshotted to public/og-image-no-ghost.webp.
+ * unlit dots), screenshotted to public/og-image-no-ghost.webp (and public/social-card.png, the 1200×630 PNG the meta tags point at; a path outside /og-image so robots.txt doesn't block it).
  */
 export const Route = createFileRoute('/og-image')({
   validateSearch: (search: Record<string, unknown>) => ({ ghost: search.ghost !== false && search.ghost !== 'false' }),
