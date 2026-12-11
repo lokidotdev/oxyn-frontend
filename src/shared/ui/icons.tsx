@@ -8,7 +8,9 @@ import {
   ArrowRight01Icon,
   ArrowUp01Icon,
   ArrowUpRight01Icon,
+  Coffee01Icon,
   Copy01Icon,
+  FavouriteIcon,
   GithubIcon,
   Moon02Icon,
   NewTwitterIcon,
@@ -38,6 +40,8 @@ export const ArrowUpRightIcon = icon(ArrowUpRight01Icon)
 export const ChevronLeftIcon = icon(ArrowLeft01Icon)
 export const ChevronRightIcon = icon(ArrowRight01Icon)
 export const GitHubIcon = icon(GithubIcon, 16)
+export const CoffeeIcon = icon(Coffee01Icon)
+export const HeartIcon = icon(FavouriteIcon)
 export const XLogoIcon = icon(NewTwitterIcon, 16)
 export const ChevronDownIcon = icon(ArrowDown01Icon)
 export const ChevronUpIcon = icon(ArrowUp01Icon)
