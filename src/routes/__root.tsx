@@ -24,14 +24,13 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { property: 'og:site_name', content: 'oxyn' },
       { property: 'og:type', content: 'website' },
       { property: 'og:locale', content: 'en_US' },
-      // PNG, not WebP: some link unfurlers still skip WebP cards.
-      { property: 'og:image', content: 'https://oxyn.space/og-image-no-ghost.png' },
+      { property: 'og:image', content: 'https://oxyn.space/social-card.png' },
       { property: 'og:image:type', content: 'image/png' },
       { property: 'og:image:width', content: '1200' },
       { property: 'og:image:height', content: '630' },
       { property: 'og:image:alt', content: 'oxyn: loaders that say what your AI agent is doing' },
       { name: 'twitter:card', content: 'summary_large_image' },
-      { name: 'twitter:image', content: 'https://oxyn.space/og-image-no-ghost.png' },
+      { name: 'twitter:image', content: 'https://oxyn.space/social-card.png' },
       { name: 'twitter:image:alt', content: 'oxyn: loaders that say what your AI agent is doing' },
     ],
     links: [
@@ -42,10 +41,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: 'alternate', type: 'text/markdown', title: 'llms.txt', href: '/llms.txt' },
       { rel: 'sitemap', type: 'application/xml', href: '/sitemap.xml' },
     ],
-    // Umami analytics, production builds only, and only when both env values are set.
+    // Umami analytics, production builds only, and only when the website id is set.
+    // Loaded through the Worker's first-party proxy (src/shared/lib/analytics-proxy.ts) so ad blockers don't drop it.
     scripts:
-      import.meta.env.PROD && import.meta.env.VITE_UMAMI_SCRIPT_URL && import.meta.env.VITE_UMAMI_WEBSITE_ID
-        ? [{ defer: true, src: import.meta.env.VITE_UMAMI_SCRIPT_URL, 'data-website-id': import.meta.env.VITE_UMAMI_WEBSITE_ID }]
+      import.meta.env.PROD && import.meta.env.VITE_UMAMI_WEBSITE_ID
+        ? [{ defer: true, src: '/_e/p.js', 'data-website-id': import.meta.env.VITE_UMAMI_WEBSITE_ID }]
         : [],
   }),
   shellComponent: RootDocument,

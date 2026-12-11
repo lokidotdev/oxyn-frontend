@@ -5,8 +5,11 @@
   "compatibility_flags": ["nodejs_compat"],
   // TanStack Start's SSR handler, wrapped to count registry installs; the Cloudflare Vite plugin bundles it into the Worker.
   "main": "./src/server.ts",
+  // /_e/* is the first-party Umami proxy (src/shared/lib/analytics-proxy.ts).
   // Registry files run the Worker first so CLI installs can be counted (see src/server.ts).
   // Set the INSTALLS_TOKEN secret here and on the backend: `wrangler secret put INSTALLS_TOKEN`.
-  "assets": { "binding": "ASSETS", "run_worker_first": ["/r/*"] },
+  "assets": { "binding": "ASSETS", "run_worker_first": ["/r/*", "/_e/*"] },
+  // Umami server the /_e/* proxy forwards to. Remove it to turn analytics proxying off.
+  "vars": { "UMAMI_ORIGIN": "https://umami.lok1.dev" },
   "observability": { "enabled": true }
 }

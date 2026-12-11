@@ -4,7 +4,7 @@ import { absoluteUrl } from '#/shared/lib/site'
 // Every page is public, and AI crawlers are welcome: being cited by assistants is the point.
 const body = `User-agent: *
 Allow: /
-Disallow: /og-image
+Disallow: /og-image$
 
 Sitemap: ${absoluteUrl('/sitemap.xml')}
 `

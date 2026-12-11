@@ -1,9 +1,9 @@
 import { Link, useRouterState } from '@tanstack/react-router'
 import { AnimatePresence, m, useReducedMotion } from 'motion/react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { groups } from '#/features/states'
 import { cn } from '#/shared/lib/cn'
-import { setTheme, useTheme } from '#/shared/lib/theme'
+import { isThemeSwitching, setTheme, useThemeTarget } from '#/shared/lib/theme'
 import { GitHubIcon, MoonIcon, SunIcon } from './icons'
 import { LogoMark } from './logo-mark'
 
@@ -45,6 +45,9 @@ export function SiteHeader() {
         </nav>
         <div className="-mr-2 flex items-center gap-1 text-[13px] text-muted">
           <ThemeToggle />
+          <Link to="/sponsors" className={cn(linkClass, 'hidden md:inline-flex')} activeProps={{ className: 'text-fg' }}>
+            <span className="link-underline">Sponsor</span>
+          </Link>
           <GitHubStarButton />
           <MenuButton open={open} onToggle={() => setOpen((o) => !o)} />
         </div>
@@ -151,6 +154,21 @@ function MobileMenu({ open }: { open: boolean }) {
                 </Link>
               </m.li>
             ))}
+            <m.li
+              key="sponsor"
+              initial={{ opacity: 0, y: reduce ? 0 : -8, filter: reduce ? 'none' : 'blur(4px)' }}
+              animate={{ opacity: 1, y: 0, filter: 'blur(0px)', transition: { ...SHEET_SPRING, delay: reduce ? 0 : 0.04 * NAV.length } }}
+              exit={{ opacity: 0, transition: { duration: 0.12 } }}
+              className="mt-2 border-t border-line pt-2"
+            >
+              <Link
+                to="/sponsors"
+                className="press flex origin-left items-center py-2.5 font-mono text-2xl font-semibold tracking-tight text-muted transition-colors hover:text-fg"
+                activeProps={{ className: 'text-fg' }}
+              >
+                Sponsor
+              </Link>
+            </m.li>
           </ul>
         </m.div>
       )}
@@ -159,10 +177,32 @@ function MobileMenu({ open }: { open: boolean }) {
 }
 
 function ThemeToggle() {
-  const theme = useTheme()
+  // The theme being switched to, so a second click mid-reveal turns it around and the icon follows at once.
+  const theme = useThemeTarget()
   const next = theme === 'dark' ? 'light' : 'dark'
+  const ref = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    // While a switch runs, the View Transition overlay takes every click (they land on <html>, pointer-events or not),
+    // so one that lands on the toggle's box is passed on to it, letting a second click turn the reveal around.
+    const onClick = (e: MouseEvent) => {
+      const button = ref.current
+      if (!button || e.target !== document.documentElement || !isThemeSwitching()) return
+      const r = button.getBoundingClientRect()
+      if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) button.click()
+    }
+    document.addEventListener('click', onClick)
+    return () => document.removeEventListener('click', onClick)
+  }, [])
   return (
-    <button type="button" onClick={() => setTheme(next)} aria-label={`Switch to ${next} theme`} className={iconButtonClass}>
+    <button
+      ref={ref}
+      type="button"
+      onClick={(e) => {
+        // The button's center, not the pointer, so keyboard toggles reveal from the same place.
+        const r = e.currentTarget.getBoundingClientRect()
+        setTheme(next, { x: r.left + r.width / 2, y: r.top + r.height / 2 })
+      }}
+      aria-label={`Switch to ${next} theme`} className={cn(iconButtonClass, 'cursor-pointer')}>
       <span className="swap" aria-hidden="true">
         <span data-off={theme !== 'dark' || undefined} className="[&[data-off]]:rotate-90">
           <SunIcon />
